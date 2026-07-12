@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BioOS">
+<meta name="theme-color" content="#f3ebe8">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23f3ebe8'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle'%3E%F0%9F%8C%B8%3C/text%3E%3C/svg%3E">
+<title>BioOS</title>
+<style>
+  :root{
+    --bg-top:#f7f1ee; --bg-bot:#efe6e3;
+    --card:#ffffff;
+    --ink:#5f4047;          /* deep mauve text */
+    --ink-soft:#9a8088;     /* muted mauve */
+    --rose:#b15a72;         /* primary accent */
+    --rose-soft:#f3e3e8;    /* rose tint */
+    --rose-line:#e7cdd6;
+    --line:#ece3e3;
+    --green:#7d9461;        /* mood good */
+    --shadow:0 10px 30px rgba(150,110,120,.10);
+    --radius:26px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",system-ui,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(180deg,var(--bg-top),var(--bg-bot));
+    background-attachment:fixed;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:480px;margin:0 auto;padding:0 20px;}
+
+  /* Header */
+  header{padding:calc(env(safe-area-inset-top) + 26px) 0 8px;text-align:center;}
+  .eyebrow{
+    font-family:Georgia,"Times New Roman",serif;
+    letter-spacing:.42em;text-transform:uppercase;
+    font-size:12px;color:#c49aa6;margin-left:.42em;
+  }
+  h1{font-size:34px;font-weight:800;margin:8px 0 6px;letter-spacing:.04em;color:var(--ink);}
+  .tagline{font-size:14px;color:var(--ink-soft);margin:0 0 18px;}
+
+  /* Cards */
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-bottom:18px;}
+  .hint{font-size:14.5px;line-height:1.7;color:var(--ink-soft);text-align:center;}
+  .hint b{color:var(--rose);font-weight:600;}
+  .divider{height:1px;background:#f3ecec;margin:20px 0;}
+
+  .section-title{font-size:15px;font-weight:700;color:var(--ink);margin:2px 0 14px;}
+  .section-title span{color:var(--ink-soft);font-weight:400;font-size:13.5px;}
+
+  /* Today: date */
+  .date-line{text-align:center;font-size:17px;font-weight:600;color:var(--ink);margin:2px 0 16px;}
+
+  /* Today: compact mood score */
+  .sc-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;}
+  .sc-title{font-size:14px;font-weight:600;color:var(--ink-soft);}
+  .sc-now{font-size:14px;font-weight:700;}
+  .scores{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;}
+  .score{
+    aspect-ratio:1/1;border:1.5px solid var(--line);border-radius:13px;background:#fff;
+    font-size:15px;font-weight:600;color:var(--ink-soft);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .08s ease;
+  }
+  .score:active{transform:scale(.94);}
+  .score.on{border-width:2px;font-weight:800;}
+
+  /* Today: mode (core) */
+  .mode-list{display:flex;flex-direction:column;gap:11px;}
+  .mode-btn{
+    width:100%;text-align:left;border:1.5px solid var(--line);border-radius:16px;background:#fff;
+    padding:16px;font-size:15.5px;font-weight:600;color:var(--ink);cursor:pointer;transition:transform .08s ease;
+  }
+  .mode-btn:active{transform:scale(.985);}
+  .mode-btn.high.on{background:#eef3e7;border-color:#a9c083;color:#4f6a3a;}
+  .mode-btn.balanced.on{background:#f6efe0;border-color:#dcc488;color:#866a32;}
+  .mode-btn.low.on{background:#eef0f2;border-color:#b9c0c9;color:#4f5862;}
+
+  .mode-hint{background:#eef0f2;border-radius:16px;padding:16px;margin-top:14px;font-size:14px;line-height:1.9;color:#4f5862;}
+  .mode-hint .em{font-weight:700;color:#3f474f;}
+
+  /* tag pills (shared by body-state + feelings) */
+  .feels{display:flex;flex-wrap:wrap;gap:11px;}
+  .feel{
+    border:1.4px solid var(--line);border-radius:999px;padding:9px 16px;background:#fff;
+    font-size:14.5px;color:var(--ink-soft);cursor:pointer;transition:transform .08s ease;
+  }
+  .feel:active{transform:scale(.95);}
+  .feel.on{background:var(--rose-soft);border-color:var(--rose-line);color:var(--rose);font-weight:600;}
+
+  /* note */
+  .note-box{
+    width:100%;border:1.4px solid var(--line);border-radius:16px;padding:14px;font-size:15px;color:var(--ink);
+    font-family:inherit;background:#fff;resize:none;min-height:74px;line-height:1.6;
+  }
+  .note-box:focus{outline:none;border-color:var(--rose-line);}
+  .note-box::placeholder{color:#c3b4b8;}
+  .save-btn{margin-top:12px;width:100%;border-radius:16px;padding:14px;border:none;background:var(--rose);color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:transform .08s ease;}
+  .save-btn:active{transform:scale(.99);}
+
+  /* period button */
+  .period-btn{
+    width:100%;margin-top:16px;border-radius:18px;padding:16px;border:1.5px solid var(--rose-line);
+    background:#fff;color:var(--rose);font-size:16.5px;font-weight:700;cursor:pointer;transition:transform .08s ease;
+  }
+  .period-btn:active{transform:scale(.985);}
+  .period-btn.on{background:var(--rose);color:#fff;border-color:var(--rose);box-shadow:0 8px 20px rgba(177,90,114,.28);}
+
+  /* Calendar */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+  .cal-title{font-size:18px;font-weight:800;}
+  .nav-btn{width:42px;height:42px;border-radius:13px;border:1.4px solid var(--rose-line);background:#fff;color:var(--rose);font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .nav-btn:active{background:var(--rose-soft);}
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);margin-bottom:8px;}
+  .dow span{text-align:center;font-size:13px;color:var(--ink-soft);font-weight:600;}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;}
+  .cell{aspect-ratio:1/1;border:1.4px solid #f0e9e9;border-radius:14px;background:#fff;position:relative;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;}
+  .cell.blank{border:none;background:transparent;cursor:default;}
+  .cell.today{border-color:var(--rose);border-width:2px;}
+  .cell .sc{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;}
+  .cell .fl{position:absolute;top:3px;right:4px;font-size:12px;}
+  .cell .lo{position:absolute;top:3px;left:4px;font-size:11px;}
+  .cell .bd{position:absolute;bottom:6px;right:6px;width:5px;height:5px;border-radius:50%;background:#b79ac0;}
+  .cal-foot{text-align:center;font-size:13.5px;color:var(--ink-soft);margin-top:18px;}
+
+  /* Patterns / ring */
+  .ring-wrap{position:relative;width:200px;height:200px;margin:6px auto 18px;}
+  .ring{position:absolute;inset:0;border-radius:50%;}
+  .ring-hole{position:absolute;inset:24px;border-radius:50%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px #f3ecec;}
+  .ring-phase{font-size:21px;font-weight:800;color:var(--ink);}
+  .ring-day{font-size:13px;color:var(--ink-soft);margin-top:3px;}
+  .ring-marker{position:absolute;inset:0;}
+  .ring-marker i{position:absolute;top:-5px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;border:3px solid var(--rose);box-shadow:0 2px 5px rgba(0,0,0,.15);}
+  .legend{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;margin-top:4px;}
+  .legend div{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-soft);}
+  .dot{width:10px;height:10px;border-radius:50%;}
+  .stat-row{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-bottom:1px solid #f3ecec;}
+  .stat-row:last-child{border-bottom:none;}
+  .stat-row .k{font-size:14.5px;color:var(--ink-soft);}
+  .stat-row .v{font-size:16px;font-weight:700;color:var(--ink);}
+  .phase-tip{font-size:14.5px;line-height:1.7;color:var(--ink);background:var(--rose-soft);border-radius:16px;padding:15px 16px;margin-top:4px;}
+  .disclaimer{font-size:12.5px;color:var(--ink-soft);line-height:1.6;text-align:center;margin-top:14px;}
+  .backup-row{display:flex;gap:12px;margin-top:4px;}
+  .backup-btn{flex:1;border-radius:16px;padding:14px;border:1.5px solid var(--rose-line);background:#fff;color:var(--rose);font-size:15px;font-weight:700;cursor:pointer;}
+  .backup-btn:active{background:var(--rose-soft);}
+  .backup-note{font-size:12.5px;color:var(--ink-soft);line-height:1.6;margin-top:12px;text-align:center;}
+
+  /* Tab bar */
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(252,249,248,.92);backdrop-filter:saturate(180%) blur(14px);-webkit-backdrop-filter:saturate(180%) blur(14px);border-top:1px solid #ece1e1;display:flex;padding:8px 0 calc(env(safe-area-inset-bottom) + 6px);}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--ink-soft);font-size:12px;cursor:pointer;}
+  .tab svg{width:24px;height:24px;}
+  .tab.on{color:var(--rose);}
+  .tab.on svg{stroke:var(--rose);}
+
+  /* Toast */
+  .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);background:rgba(95,64,71,.94);color:#fff;padding:10px 20px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:50;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">System Status</div>
+      <h1>BioOS</h1>
+      <p class="tagline">每天十秒 · 记录今天的系统状态</p>
+    </header>
+    <main id="view"></main>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <div class="tab" data-action="tab" data-tab="today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span>今天</span>
+    </div>
+    <div class="tab" data-action="tab" data-tab="calendar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+      <span>日历</span>
+    </div>
+    <div class="tab" data-action="tab" data-tab="patterns">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9l7 4"/><circle cx="12" cy="12" r="9"/></svg>
+      <span>规律</span>
+    </div>
+  </nav>
+
+  <input type="file" id="importInput" accept="application/json,.json" style="display:none">
+  <div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- storage (localStorage with in-memory fallback) ---------- */
+  var STORE_KEY = "moodDiary.v1";   /* unchanged: keeps existing data */
+  var DB;
+  try { var r = localStorage.getItem(STORE_KEY); DB = r ? JSON.parse(r) : {entries:{}}; }
+  catch(e){ DB = {entries:{}}; }
+  if(!DB.entries) DB.entries = {};
+  function persist(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }catch(e){} }
+
+  /* ---------- date helpers ---------- */
+  function pad(n){ return n<10 ? "0"+n : ""+n; }
+  function ymd(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function todayKey(){ return ymd(new Date()); }
+  function parseKey(k){ var p=k.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+  function daysBetween(a,b){ return Math.round((b-a)/86400000); }
+  var WEEK = ["周日","周一","周二","周三","周四","周五","周六"];
+
+  /* ---------- mood scale ---------- */
+  var MOODS = {
+    1:{e:"⛈️",l:"很糟"}, 2:{e:"🌧️",l:"低落"}, 3:{e:"🌧️",l:"有点丧"},
+    4:{e:"☁️",l:"平平"}, 5:{e:"⛅",l:"一般"}, 6:{e:"🌤️",l:"还行"},
+    7:{e:"🌤️",l:"不错"}, 8:{e:"☀️",l:"挺好"}, 9:{e:"☀️",l:"很好"}, 10:{e:"🌈",l:"超棒"}
+  };
+  function hue(s){
+    if(s<=3) return {t:"#8a93a8", b:"#eef0f4"};
+    if(s<=5) return {t:"#ad8b94", b:"#f3edee"};
+    if(s<=7) return {t:"#7d9461", b:"#eef2e6"};
+    return {t:"#5fa06a", b:"#e7f1e6"};
+  }
+  var FEELINGS = ["易怒","焦虑","想哭","没意义感","烦躁","压力大","孤独","内耗","委屈","平静","放空","麻木","Low Emotion","开心","满足","有动力","有成就感","很投入","被接住","有希望","好奇"];
+  var BODY = ["颈肩不适","疲惫","嗜睡","饥饿","经期不适","头痛","鼻炎","腰酸","胃不舒服","精力很好","睡眠不足"];
+  var SELFCARE = ["拉伸","多喝水","好好吃饭","早睡","散步","运动","晒太阳","吃补剂"];
+
+  /* ---------- entry helpers (extended, backward compatible) ---------- */
+  function getEntry(k){ return DB.entries[k] || null; }
+  function ensure(k){
+    if(!DB.entries[k]) DB.entries[k]={score:null,period:false,feelings:[],mode:null,bodyTags:[],selfCare:[],note:""};
+    var e=DB.entries[k];
+    if(e.feelings===undefined) e.feelings=[];
+    if(e.mode===undefined) e.mode=null;
+    if(e.bodyTags===undefined) e.bodyTags=[];
+    if(e.selfCare===undefined) e.selfCare=[];
+    if(e.note===undefined) e.note="";
+    return e;
+  }
+  function isEmpty(e){
+    return e.score==null && !e.period &&
+      (!e.feelings||!e.feelings.length) && !e.mode &&
+      (!e.bodyTags||!e.bodyTags.length) && (!e.selfCare||!e.selfCare.length) &&
+      (!e.note||!e.note.trim());
+  }
+  function cleanup(k){ var e=DB.entries[k]; if(e && isEmpty(e)) delete DB.entries[k]; }
+
+  function setScore(k,v){ var e=ensure(k); e.score=v; persist(); }
+  function togglePeriod(k){ var e=ensure(k); e.period=!e.period; cleanup(k); persist(); }
+  function toggleFeel(k,f){ var e=ensure(k); var i=e.feelings.indexOf(f); if(i>=0)e.feelings.splice(i,1); else e.feelings.push(f); cleanup(k); persist(); }
+  function setMode(k,v){ var e=ensure(k); e.mode = (e.mode===v ? null : v); cleanup(k); persist(); }
+  function toggleBody(k,tag){ var e=ensure(k); var i=e.bodyTags.indexOf(tag); if(i>=0)e.bodyTags.splice(i,1); else e.bodyTags.push(tag); cleanup(k); persist(); }
+  function toggleSelf(k,tag){ var e=ensure(k); var i=e.selfCare.indexOf(tag); if(i>=0)e.selfCare.splice(i,1); else e.selfCare.push(tag); cleanup(k); persist(); }
+  function setNote(k,val){ var e=ensure(k); e.note=val; cleanup(k); persist(); }
+
+  /* ---------- cycle math (unchanged) ---------- */
+  function clusters(){
+    var keys = Object.keys(DB.entries).filter(function(k){var e=DB.entries[k];return e&&e.period;}).sort();
+    var out=[], cur=null;
+    keys.forEach(function(k){
+      if(!cur){ cur=[k]; return; }
+      var gap = daysBetween(parseKey(cur[cur.length-1]), parseKey(k));
+      if(gap<=1) cur.push(k); else { out.push(cur); cur=[k]; }
+    });
+    if(cur) out.push(cur);
+    return out;
+  }
+  function stats(){
+    var cl=clusters();
+    var starts=cl.map(function(c){return parseKey(c[0]);});
+    var lens=cl.map(function(c){return c.length;});
+    if(starts.length<2) return {ready:false, periods:starts.length};
+    var cycles=[]; for(var i=1;i<starts.length;i++) cycles.push(daysBetween(starts[i-1],starts[i]));
+    var avgCycle=Math.round(cycles.reduce(function(a,b){return a+b;},0)/cycles.length);
+    if(avgCycle<15) avgCycle=15; if(avgCycle>60) avgCycle=60;
+    var avgLen=Math.round(lens.reduce(function(a,b){return a+b;},0)/lens.length) || 1;
+    var lastStart=starts[starts.length-1];
+    var today=parseKey(todayKey());
+    var dayInCycle=daysBetween(lastStart,today)+1; if(dayInCycle<1) dayInCycle=1;
+    var next=new Date(lastStart.getTime()+avgCycle*86400000);
+    var toNext=daysBetween(today,next);
+    var ovDay=Math.max(avgLen+3, avgCycle-14);
+    var phase,desc,tip;
+    if(dayInCycle<=avgLen){ phase="月经期"; desc="身体在休整"; tip="给自己多一点温柔。优先安排轻松的事，运动以散步、拉伸、瑜伽为主，别勉强。"; }
+    else if(dayInCycle < ovDay-1){ phase="卵泡期"; desc="精力通常在回升"; tip="状态在往上走。适合安排需要专注和冲劲的工作，运动也可以加点强度。"; }
+    else if(dayInCycle <= ovDay+1){ phase="排卵期"; desc="多半在状态高点"; tip="精力和表达力都不错。重要的事、社交、想突破的训练都适合放在这几天。"; }
+    else if(dayInCycle <= avgCycle){ phase="黄体期"; desc="容易累、情绪起伏大一些"; tip="对自己宽容点是正常的。别和自己较劲，运动适度，想吃点甜的也没关系。"; }
+    else { phase="待经期"; desc="已超过预计周期"; tip="经期可能快来了，多注意休息。如果迟得较多，留心记录一下身体的信号。"; }
+    return {ready:true, avgCycle:avgCycle, avgLen:avgLen, dayInCycle:dayInCycle, next:next, toNext:toNext, ovDay:ovDay, phase:phase, desc:desc, tip:tip, periods:starts.length};
+  }
+
+  /* ---------- view state ---------- */
+  var state = { tab:"today", cal:(function(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1);})() };
+
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+
+  /* ---------- render: today ---------- */
+  function modeBtn(v,label,cur){ return '<button class="mode-btn '+v+(cur===v?' on':'')+'" data-action="mode" data-v="'+v+'">'+label+'</button>'; }
+
+  function renderToday(){
+    var k=todayKey(), e=getEntry(k), d=new Date(), st=stats();
+
+    /* cycle phase hint (unchanged) */
+    var top;
+    if(st.ready){ top='<div class="card"><div class="hint">🌸 你正处于 <b>'+st.phase+'</b> · 第 '+st.dayInCycle+' 天　'+esc(st.desc)+'</div></div>'; }
+    else { top='<div class="card"><div class="hint">🌸 标记两次经期后，这里会显示你当前所处的周期阶段，帮你按身体节奏安排工作和健身。</div></div>'; }
+
+    /* compact mood score */
+    var hasScore = e && e.score!=null;
+    var scNow = hasScore
+      ? '<span class="sc-now" style="color:'+hue(e.score).t+'">'+MOODS[e.score].e+' '+e.score+' 分 · '+MOODS[e.score].l+'</span>'
+      : '<span class="sc-now" style="color:var(--ink-soft)">未记录</span>';
+    var scores='<div class="scores">';
+    for(var i=1;i<=10;i++){
+      var on = hasScore && e.score===i; var h=hue(i);
+      var style = on ? 'style="background:'+h.b+';border-color:'+h.t+';color:'+h.t+'"' : '';
+      scores+='<div class="score'+(on?' on':'')+'" '+style+' data-action="score" data-v="'+i+'">'+i+'</div>';
+    }
+    scores+='</div>';
+
+    /* today mode (core) */
+    var mode = (e && e.mode) || null;
+    var modeBlock=
+      '<div class="section-title">今日模式</div>'+
+      '<div class="mode-list">'+
+        modeBtn("high","🟢 高情绪 / 高能量",mode)+
+        modeBtn("balanced","🟡 平衡 / 正常运行",mode)+
+        modeBtn("low","⚪ Low Emotion / 麻木执行模式",mode)+
+      '</div>';
+    var lowHint = (mode==="low")
+      ? '<div class="mode-hint"><span class="em">今天适合：</span>执行、整理、备份、重复性工作。<br>'+
+        '<span class="em">今天不适合：</span>重大决定、关系冲突、高创造任务。<br>'+
+        '这不是失败，是低功耗运行。</div>'
+      : '';
+
+    /* period button */
+    var isP = e && e.period;
+    var pbtn='<button class="period-btn'+(isP?' on':'')+'" data-action="period-today">🌸 今天是经期'+(isP?' (已标记)':'')+'</button>';
+
+    /* body state (multi) */
+    var body='<div class="feels">';
+    BODY.forEach(function(tag){
+      var bon = e && e.bodyTags && e.bodyTags.indexOf(tag)>=0;
+      body+='<div class="feel'+(bon?' on':'')+'" data-action="body" data-v="'+esc(tag)+'">'+esc(tag)+'</div>';
+    });
+    body+='</div>';
+
+    /* self-care (multi, separate field) */
+    var care='<div class="feels">';
+    SELFCARE.forEach(function(tag){
+      var con = e && e.selfCare && e.selfCare.indexOf(tag)>=0;
+      care+='<div class="feel'+(con?' on':'')+'" data-action="self" data-v="'+esc(tag)+'">'+esc(tag)+'</div>';
+    });
+    care+='</div>';
+
+    /* feelings (optional, kept) */
+    var feels='<div class="feels">';
+    FEELINGS.forEach(function(f){
+      var fon = e && e.feelings && e.feelings.indexOf(f)>=0;
+      feels+='<div class="feel'+(fon?' on':'')+'" data-action="feel" data-v="'+esc(f)+'">'+esc(f)+'</div>';
+    });
+    feels+='</div>';
+
+    /* one-line note */
+    var noteVal = (e && e.note) ? e.note : "";
+    var note=
+      '<textarea id="noteBox" class="note-box" placeholder="今天最值得记录的一句话……">'+esc(noteVal)+'</textarea>'+
+      '<button class="save-btn" data-action="save-note">保存今天</button>';
+
+    return top+
+      '<div class="card">'+
+        '<div class="date-line">'+(d.getMonth()+1)+'月'+d.getDate()+'日 '+WEEK[d.getDay()]+'</div>'+
+        '<div class="sc-head"><span class="sc-title">情绪 1–10</span>'+scNow+'</div>'+
+        scores+
+        '<div class="divider"></div>'+
+        modeBlock+lowHint+
+        pbtn+
+      '</div>'+
+      '<div class="card"><div class="section-title">身体 <span>(可多选)</span></div>'+body+'</div>'+
+      '<div class="card"><div class="section-title">🌱 今天照顾自己了吗？ <span>(可多选)</span></div>'+care+'</div>'+
+      '<div class="card"><div class="section-title">心情 <span>(可多选)</span></div>'+feels+'</div>'+
+      '<div class="card"><div class="section-title">今天想说</div>'+note+'</div>';
+  }
+
+  /* ---------- render: calendar ---------- */
+  function renderCalendar(){
+    var first=state.cal, y=first.getFullYear(), mo=first.getMonth();
+    var startDow=new Date(y,mo,1).getDay();
+    var days=new Date(y,mo+1,0).getDate();
+    var tk=todayKey();
+
+    var dow='<div class="dow"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>';
+    var grid='<div class="grid">';
+    for(var b=0;b<startDow;b++) grid+='<div class="cell blank"></div>';
+    for(var dnum=1;dnum<=days;dnum++){
+      var k=y+"-"+pad(mo+1)+"-"+pad(dnum), e=getEntry(k);
+      var cls="cell", style="";
+      if(k===tk) cls+=" today";
+      if(e && e.score!=null){ var h=hue(e.score); style='style="background:'+h.b+'"'; }
+      var sc = (e && e.score!=null) ? '<span class="sc" style="color:'+hue(e.score).t+'">'+e.score+'</span>' : '';
+      var fl = (e && e.period) ? '<span class="fl">🌸</span>' : '';
+      var lo = (e && e.mode==="low") ? '<span class="lo">⚪</span>' : '';
+      var bd = (e && e.bodyTags && e.bodyTags.length) ? '<span class="bd"></span>' : '';
+      grid+='<div class="'+cls+'" '+style+' data-action="cal-day" data-k="'+k+'">'+dnum+sc+fl+lo+bd+'</div>';
+    }
+    grid+='</div>';
+
+    return '<div class="card">'+
+      '<div class="cal-head"><div class="nav-btn" data-action="cal-prev">‹</div>'+
+      '<div class="cal-title">'+y+'年'+(mo+1)+'月</div>'+
+      '<div class="nav-btn" data-action="cal-next">›</div></div>'+
+      dow+grid+
+      '<div class="cal-foot">点击任意日期可标记 / 取消经期 🌸</div>'+
+    '</div>';
+  }
+
+  /* ---------- render: patterns (unchanged) ---------- */
+  function renderPatterns(){
+    var st=stats();
+    var backup=
+      '<div class="card">'+
+        '<div class="section-title" style="margin-bottom:14px">数据备份</div>'+
+        '<div class="backup-row">'+
+          '<button class="backup-btn" data-action="export">导出备份</button>'+
+          '<button class="backup-btn" data-action="import">导入备份</button>'+
+        '</div>'+
+        '<div class="backup-note">日记保存在这台设备上。导出会存成一个文件，换设备或清理浏览器前先导出，就不会丢。</div>'+
+      '</div>';
+
+    if(!st.ready){
+      var left = 2 - st.periods;
+      return '<div class="card"><div class="hint">🌸 标记两次经期后，这里会显示你当前所处的周期阶段，帮你按身体节奏安排工作和健身。'+
+        (st.periods>0 ? '<br><br>已标记 <b>'+st.periods+'</b> 次，再记 <b>'+left+'</b> 次就能看到分析。' : '')+
+        '</div></div>'+backup;
+    }
+
+    var L=st.avgLen, ov=st.ovDay, cyc=st.avgCycle;
+    var segMens=L, segFoll=Math.max(0,(ov-1)-L), segOvu=3, segLut=Math.max(0,cyc-(ov+1));
+    var total=segMens+segFoll+segOvu+segLut || cyc;
+    function deg(n){ return n/total*360; }
+    var c1=deg(segMens), c2=c1+deg(segFoll), c3=c2+deg(segOvu);
+    var cMens="#c97c91", cFoll="#9fb27e", cOvu="#e0b15e", cLut="#b79ac0";
+    var grad="conic-gradient("+cMens+" 0deg "+c1+"deg,"+cFoll+" "+c1+"deg "+c2+"deg,"+cOvu+" "+c2+"deg "+c3+"deg,"+cLut+" "+c3+"deg 360deg)";
+    var markAngle=Math.min(st.dayInCycle,total)/total*360;
+
+    var ring=
+      '<div class="ring-wrap">'+
+        '<div class="ring" style="background:'+grad+'"></div>'+
+        '<div class="ring-hole"><div class="ring-phase">'+st.phase+'</div><div class="ring-day">第 '+st.dayInCycle+' 天</div></div>'+
+        '<div class="ring-marker" style="transform:rotate('+markAngle+'deg)"><i></i></div>'+
+      '</div>'+
+      '<div class="legend">'+
+        '<div><span class="dot" style="background:'+cMens+'"></span>月经期</div>'+
+        '<div><span class="dot" style="background:'+cFoll+'"></span>卵泡期</div>'+
+        '<div><span class="dot" style="background:'+cOvu+'"></span>排卵期</div>'+
+        '<div><span class="dot" style="background:'+cLut+'"></span>黄体期</div>'+
+      '</div>';
+
+    var nx=st.next;
+    var nextStr=(nx.getMonth()+1)+"月"+nx.getDate()+"日";
+    var toNextStr = st.toNext>0 ? ("还有 "+st.toNext+" 天") : (st.toNext===0 ? "就是今天" : ("已晚 "+(-st.toNext)+" 天"));
+
+    var statsCard=
+      '<div class="card">'+
+        '<div class="phase-tip">'+esc(st.tip)+'</div>'+
+        '<div style="height:6px"></div>'+
+        '<div class="stat-row"><span class="k">平均周期</span><span class="v">'+st.avgCycle+' 天</span></div>'+
+        '<div class="stat-row"><span class="k">平均经期</span><span class="v">'+st.avgLen+' 天</span></div>'+
+        '<div class="stat-row"><span class="k">预计下次经期</span><span class="v">'+nextStr+'　'+toNextStr+'</span></div>'+
+        '<div class="disclaimer">以上是根据你标记的数据做的估算，身体节奏因人而异，仅供参考。</div>'+
+      '</div>';
+
+    return '<div class="card" style="padding-top:26px">'+ring+'</div>'+statsCard+backup;
+  }
+
+  /* ---------- render dispatch ---------- */
+  function captureNote(){
+    var ta=document.getElementById("noteBox");
+    if(ta){ var k=todayKey(); var e=ensure(k); if(e.note!==ta.value){ e.note=ta.value; cleanup(k); persist(); } }
+  }
+  function render(){
+    captureNote();
+    var v=document.getElementById("view");
+    if(state.tab==="today") v.innerHTML=renderToday();
+    else if(state.tab==="calendar") v.innerHTML=renderCalendar();
+    else v.innerHTML=renderPatterns();
+    var tabs=document.querySelectorAll(".tab");
+    tabs.forEach(function(t){ t.classList.toggle("on", t.getAttribute("data-tab")===state.tab); });
+    window.scrollTo(0,0);
+  }
+
+  /* ---------- toast ---------- */
+  var toastT;
+  function toast(msg){ var el=document.getElementById("toast"); el.textContent=msg; el.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(function(){ el.classList.remove("show"); },1400); }
+
+  /* ---------- backup ---------- */
+  function exportData(){
+    try{
+      var data=JSON.stringify(DB,null,2);
+      var blob=new Blob([data],{type:"application/json"});
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement("a");
+      a.href=url; a.download="BioOS备份_"+todayKey()+".json";
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); },100);
+      toast("已导出备份");
+    }catch(e){ toast("导出失败，请重试"); }
+  }
+  function importData(file){
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var obj=JSON.parse(reader.result);
+        if(!obj || !obj.entries) throw new Error("bad");
+        Object.keys(obj.entries).forEach(function(k){ DB.entries[k]=obj.entries[k]; });
+        persist(); render(); toast("已导入备份");
+      }catch(e){ toast("文件读不出来，换个备份试试"); }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener("click", function(ev){
+    var t=ev.target.closest("[data-action]"); if(!t) return;
+    var a=t.getAttribute("data-action");
+    if(a==="tab"){ state.tab=t.getAttribute("data-tab"); render(); }
+    else if(a==="score"){ setScore(todayKey(), +t.getAttribute("data-v")); render(); toast("已保存"); }
+    else if(a==="period-today"){ togglePeriod(todayKey()); render(); var c=getEntry(todayKey()); toast(c&&c.period?"已标记经期":"已取消"); }
+    else if(a==="feel"){ toggleFeel(todayKey(), t.getAttribute("data-v")); render(); }
+    else if(a==="mode"){ setMode(todayKey(), t.getAttribute("data-v")); render(); var m=getEntry(todayKey()); toast(m&&m.mode?"已记录今日模式":"已取消"); }
+    else if(a==="body"){ toggleBody(todayKey(), t.getAttribute("data-v")); render(); }
+    else if(a==="self"){ toggleSelf(todayKey(), t.getAttribute("data-v")); render(); }
+    else if(a==="save-note"){ var ta=document.getElementById("noteBox"); if(ta){ setNote(todayKey(), ta.value); render(); toast("已保存"); } }
+    else if(a==="cal-day"){ togglePeriod(t.getAttribute("data-k")); render(); }
+    else if(a==="cal-prev"){ state.cal=new Date(state.cal.getFullYear(),state.cal.getMonth()-1,1); render(); }
+    else if(a==="cal-next"){ state.cal=new Date(state.cal.getFullYear(),state.cal.getMonth()+1,1); render(); }
+    else if(a==="export"){ exportData(); }
+    else if(a==="import"){ document.getElementById("importInput").click(); }
+  });
+  /* autosave note on blur */
+  document.addEventListener("focusout", function(ev){
+    if(ev.target && ev.target.id==="noteBox"){ setNote(todayKey(), ev.target.value); toast("已保存"); }
+  });
+  document.getElementById("importInput").addEventListener("change", function(ev){
+    if(ev.target.files && ev.target.files[0]) importData(ev.target.files[0]);
+    ev.target.value="";
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
