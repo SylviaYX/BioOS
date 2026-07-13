@@ -40,7 +40,7 @@
   .wrap{max-width:480px;margin:0 auto;padding:0 20px;}
 
   /* Header */
-  header{padding:calc(env(safe-area-inset-top) + 26px) 0 8px;text-align:center;}
+  header{padding:calc(env(safe-area-inset-top) + 50px) 0 8px;text-align:center;}
   .eyebrow{
     font-family:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,monospace;
     letter-spacing:.36em;text-transform:uppercase;
@@ -170,6 +170,28 @@
   .backup-btn{flex:1;border-radius:14px;padding:14px;border:1px solid var(--rose-line);background:transparent;color:var(--rose);font-size:15px;font-weight:700;cursor:pointer;}
   .backup-btn:active{background:var(--rose-soft);}
   .backup-note{font-size:12.5px;color:var(--ink-dim);line-height:1.6;margin-top:12px;text-align:center;}
+  .account-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-dim);}
+  .logout-btn{border:0;background:transparent;color:var(--ink-soft);font:inherit;padding:6px 0;cursor:pointer;}
+
+  /* Quiet cloud-sync controls */
+  .sync-status{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:14px;z-index:40;display:flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--line);border-radius:999px;background:rgba(24,26,33,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:11px;color:var(--ink-soft);pointer-events:none;}
+  .sync-dot{width:6px;height:6px;border-radius:50%;background:var(--ink-dim);}
+  .sync-status[data-state="synced"] .sync-dot{background:var(--green);box-shadow:0 0 8px rgba(169,196,138,.5);}
+  .sync-status[data-state="syncing"] .sync-dot{background:var(--rose);animation:syncPulse 1.1s ease-in-out infinite;}
+  .sync-status[data-state="offline"] .sync-dot{background:#d0ad70;}
+  @keyframes syncPulse{50%{opacity:.35;}}
+  .auth-card{padding:18px 20px;}
+  .auth-card[hidden]{display:none;}
+  .auth-title{font-size:15px;font-weight:700;margin-bottom:5px;}
+  .auth-copy{font-size:12.5px;line-height:1.55;color:var(--ink-soft);margin-bottom:14px;}
+  .auth-form{display:flex;flex-direction:column;gap:10px;}
+  .auth-input{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--surface2);padding:12px 13px;color:var(--ink);font:inherit;font-size:14px;}
+  .auth-input:focus{outline:none;border-color:var(--rose-line);}
+  .auth-input::placeholder{color:var(--ink-dim);}
+  .login-btn{border:0;border-radius:12px;background:var(--rose);color:#17121a;padding:12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;}
+  .login-btn:disabled{opacity:.55;cursor:default;}
+  .auth-message{min-height:17px;margin-top:9px;font-size:12px;color:var(--ink-soft);}
+  .auth-message:empty{display:none;}
 
   /* Tab bar */
   nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(16,17,22,.82);backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);border-top:1px solid var(--line);display:flex;padding:8px 0 calc(env(safe-area-inset-bottom) + 6px);}
@@ -184,12 +206,25 @@
 </style>
 </head>
 <body>
+  <div class="sync-status" id="syncStatus" data-state="local" role="status" aria-live="polite">
+    <span class="sync-dot"></span><span id="syncText">未登录 · 仅存本机</span>
+  </div>
   <div class="wrap">
     <header>
       <div class="eyebrow">System Status</div>
       <h1>BioOS</h1>
       <p class="tagline">每天十秒 · 记录今天的系统状态</p>
     </header>
+    <section class="card auth-card" id="authPanel">
+      <div class="auth-title">云同步</div>
+      <div class="auth-copy">登录后，记录会在你的设备之间安静同步；不登录也可以继续只在本机使用。</div>
+      <form class="auth-form" id="loginForm">
+        <input class="auth-input" id="loginEmail" type="email" inputmode="email" autocomplete="username" placeholder="邮箱" required>
+        <input class="auth-input" id="loginPassword" type="password" autocomplete="current-password" placeholder="密码" required>
+        <button class="login-btn" id="loginButton" type="submit">登录</button>
+      </form>
+      <div class="auth-message" id="authMessage"></div>
+    </section>
     <main id="view"></main>
   </div>
 
@@ -211,17 +246,40 @@
   <input type="file" id="importInput" accept="application/json,.json" style="display:none">
   <div class="toast" id="toast"></div>
 
+<script async id="supabaseScript" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
   "use strict";
 
   /* ---------- storage (localStorage with in-memory fallback) ---------- */
   var STORE_KEY = "moodDiary.v1";   /* unchanged: keeps existing data */
+  var SYNC_META_KEY = "moodDiary.sync.v1";
   var DB;
   try { var r = localStorage.getItem(STORE_KEY); DB = r ? JSON.parse(r) : {entries:{}}; }
   catch(e){ DB = {entries:{}}; }
   if(!DB.entries) DB.entries = {};
-  function persist(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }catch(e){} }
+  var SYNC_META;
+  try { var mr = localStorage.getItem(SYNC_META_KEY); SYNC_META = mr ? JSON.parse(mr) : {updatedAt:{},pending:{}}; }
+  catch(e){ SYNC_META = {updatedAt:{},pending:{}}; }
+  if(!SYNC_META.updatedAt) SYNC_META.updatedAt = {};
+  if(!SYNC_META.pending) SYNC_META.pending = {};
+
+  function saveLocal(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }catch(e){} }
+  function saveSyncMeta(){ try{ localStorage.setItem(SYNC_META_KEY, JSON.stringify(SYNC_META)); }catch(e){} }
+  function validDay(k){ return /^\d{4}-\d{2}-\d{2}$/.test(k); }
+  function persist(days){
+    saveLocal();
+    var list = Array.isArray(days) ? days : (days ? [days] : []);
+    if(!list.length) return;
+    var stamp = new Date().toISOString();
+    list.forEach(function(k){
+      if(!validDay(k)) return;
+      SYNC_META.updatedAt[k] = stamp;
+      SYNC_META.pending[k] = true;
+    });
+    saveSyncMeta();
+    scheduleSync(400);
+  }
 
   /* ---------- date helpers ---------- */
   function pad(n){ return n<10 ? "0"+n : ""+n; }
@@ -248,9 +306,23 @@
   var SELFCARE = ["拉伸","多喝水","好好吃饭","早睡","散步","运动","晒太阳","吃补剂"];
 
   /* ---------- entry helpers (extended, backward compatible) ---------- */
+  function emptyEntry(){ return {score:null,period:false,feelings:[],mode:null,bodyTags:[],selfCare:[],note:"",sageLog:""}; }
+  function normalizeEntry(raw){
+    var e = raw && typeof raw === "object" ? raw : {};
+    return {
+      score:e.score==null ? null : e.score,
+      period:!!e.period,
+      feelings:Array.isArray(e.feelings) ? e.feelings.slice() : [],
+      mode:e.mode===undefined ? null : e.mode,
+      bodyTags:Array.isArray(e.bodyTags) ? e.bodyTags.slice() : [],
+      selfCare:Array.isArray(e.selfCare) ? e.selfCare.slice() : [],
+      note:typeof e.note === "string" ? e.note : "",
+      sageLog:typeof e.sageLog === "string" ? e.sageLog : ""
+    };
+  }
   function getEntry(k){ return DB.entries[k] || null; }
   function ensure(k){
-    if(!DB.entries[k]) DB.entries[k]={score:null,period:false,feelings:[],mode:null,bodyTags:[],selfCare:[],note:"",sageLog:""};
+    if(!DB.entries[k]) DB.entries[k]=emptyEntry();
     var e=DB.entries[k];
     if(e.feelings===undefined) e.feelings=[];
     if(e.mode===undefined) e.mode=null;
@@ -268,13 +340,13 @@
   }
   function cleanup(k){ var e=DB.entries[k]; if(e && isEmpty(e)) delete DB.entries[k]; }
 
-  function setScore(k,v){ var e=ensure(k); e.score=v; persist(); }
-  function togglePeriod(k){ var e=ensure(k); e.period=!e.period; cleanup(k); persist(); }
-  function toggleFeel(k,f){ var e=ensure(k); var i=e.feelings.indexOf(f); if(i>=0)e.feelings.splice(i,1); else e.feelings.push(f); cleanup(k); persist(); }
-  function setMode(k,v){ var e=ensure(k); e.mode = (e.mode===v ? null : v); cleanup(k); persist(); }
-  function toggleBody(k,tag){ var e=ensure(k); var i=e.bodyTags.indexOf(tag); if(i>=0)e.bodyTags.splice(i,1); else e.bodyTags.push(tag); cleanup(k); persist(); }
-  function toggleSelf(k,tag){ var e=ensure(k); var i=e.selfCare.indexOf(tag); if(i>=0)e.selfCare.splice(i,1); else e.selfCare.push(tag); cleanup(k); persist(); }
-  function setNote(k,val){ var e=ensure(k); e.note=val; cleanup(k); persist(); }
+  function setScore(k,v){ var e=ensure(k); e.score=v; persist(k); }
+  function togglePeriod(k){ var e=ensure(k); e.period=!e.period; cleanup(k); persist(k); }
+  function toggleFeel(k,f){ var e=ensure(k); var i=e.feelings.indexOf(f); if(i>=0)e.feelings.splice(i,1); else e.feelings.push(f); cleanup(k); persist(k); }
+  function setMode(k,v){ var e=ensure(k); e.mode = (e.mode===v ? null : v); cleanup(k); persist(k); }
+  function toggleBody(k,tag){ var e=ensure(k); var i=e.bodyTags.indexOf(tag); if(i>=0)e.bodyTags.splice(i,1); else e.bodyTags.push(tag); cleanup(k); persist(k); }
+  function toggleSelf(k,tag){ var e=ensure(k); var i=e.selfCare.indexOf(tag); if(i>=0)e.selfCare.splice(i,1); else e.selfCare.push(tag); cleanup(k); persist(k); }
+  function setNote(k,val){ var e=ensure(k); e.note=val; cleanup(k); persist(k); }
 
   /* ---------- cycle math (unchanged) ---------- */
   function clusters(){
@@ -316,6 +388,194 @@
   var state = { tab:"today", detailDay:null, cal:(function(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),1);})() };
 
   function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
+
+  /* ---------- Supabase auth + quiet cloud sync ---------- */
+  var SUPABASE_URL = "https://wlfavmtyzqzdixdrevvf.supabase.co";
+  var SUPABASE_PUBLISHABLE_KEY = "sb_publishable_psP9s30lBd-xPxPmHYjDZw_mLo-sCON";
+  var cloudClient = null;
+  var currentSession = null;
+  var syncTimer = null;
+  var retryTimer = null;
+  var retryDelay = 1000;
+  var pulling = false;
+  var writing = false;
+
+  function setSyncStatus(stateName,text){
+    var box=document.getElementById("syncStatus"), label=document.getElementById("syncText");
+    if(box) box.setAttribute("data-state",stateName);
+    if(label) label.textContent=text;
+  }
+  function setAuthMessage(text){ var el=document.getElementById("authMessage"); if(el) el.textContent=text||""; }
+  function showAuthPanel(show){ var el=document.getElementById("authPanel"); if(el) el.hidden=!show; }
+  function pendingDays(){ return Object.keys(SYNC_META.pending).filter(validDay); }
+  function timestampValue(stamp){ var n=Date.parse(stamp||""); return isNaN(n) ? 0 : n; }
+  function applyCloudEntry(k,data){
+    var e=normalizeEntry(data);
+    if(isEmpty(e)) delete DB.entries[k]; else DB.entries[k]=e;
+  }
+  function resetRetry(){
+    retryDelay=1000;
+    if(retryTimer){ clearTimeout(retryTimer); retryTimer=null; }
+  }
+  function scheduleRetry(){
+    if(!currentSession || retryTimer) return;
+    var wait=retryDelay;
+    retryDelay=Math.min(retryDelay*2,60000);
+    retryTimer=setTimeout(function(){ retryTimer=null; syncFromCloud(); },wait);
+  }
+  function syncFailed(){
+    if(!currentSession) return;
+    setSyncStatus("offline","离线 · 将自动重试");
+    scheduleRetry();
+  }
+  function scheduleSync(delay){
+    if(!cloudClient || !currentSession) return;
+    if(syncTimer) clearTimeout(syncTimer);
+    setSyncStatus("syncing","同步中");
+    syncTimer=setTimeout(function(){ syncTimer=null; flushPending(); },delay==null?400:delay);
+  }
+  async function flushPending(){
+    if(!cloudClient || !currentSession) return;
+    if(navigator.onLine===false){ syncFailed(); return; }
+    if(writing){ scheduleSync(400); return; }
+    var keys=pendingDays();
+    if(!keys.length){ if(!pulling) setSyncStatus("synced","已同步"); return; }
+
+    writing=true;
+    setSyncStatus("syncing","同步中");
+    var userId=currentSession.user.id;
+    var succeeded=false;
+    var sentStamps={};
+    var rows=keys.map(function(k){
+      var stamp=SYNC_META.updatedAt[k] || new Date().toISOString();
+      SYNC_META.updatedAt[k]=stamp;
+      sentStamps[k]=stamp;
+      return {user_id:userId,day:k,data:DB.entries[k]?normalizeEntry(DB.entries[k]):emptyEntry(),updated_at:stamp};
+    });
+    saveSyncMeta();
+
+    try{
+      var result=await cloudClient.from("entries").upsert(rows,{onConflict:"user_id,day"});
+      if(result.error) throw result.error;
+      if(!currentSession || currentSession.user.id!==userId) return;
+      keys.forEach(function(k){
+        if(SYNC_META.updatedAt[k]===sentStamps[k]) delete SYNC_META.pending[k];
+      });
+      saveSyncMeta();
+      resetRetry();
+      succeeded=true;
+    }catch(e){
+      syncFailed();
+    }finally{
+      writing=false;
+    }
+
+    if(!succeeded) return;
+    if(currentSession && currentSession.user.id===userId){
+      if(pendingDays().length) scheduleSync(400);
+      else if(!pulling) setSyncStatus("synced","已同步");
+    }
+  }
+  function mergeCloudRows(rows){
+    var cloudDays={};
+    var changed=false;
+    rows.forEach(function(row){
+      var k=row.day;
+      if(!validDay(k)) return;
+      cloudDays[k]=true;
+      var cloudStamp=row.updated_at || "";
+      if(SYNC_META.pending[k]) return;
+
+      var hasLocal=Object.prototype.hasOwnProperty.call(DB.entries,k);
+      var localStamp=SYNC_META.updatedAt[k] || "";
+      if(!hasLocal || !localStamp || timestampValue(cloudStamp)>timestampValue(localStamp)){
+        applyCloudEntry(k,row.data);
+        SYNC_META.updatedAt[k]=cloudStamp;
+        changed=true;
+      }else if(timestampValue(localStamp)>timestampValue(cloudStamp)){
+        SYNC_META.pending[k]=true;
+      }
+    });
+
+    Object.keys(DB.entries).forEach(function(k){
+      if(!validDay(k) || cloudDays[k]) return;
+      if(!SYNC_META.updatedAt[k]) SYNC_META.updatedAt[k]=new Date().toISOString();
+      SYNC_META.pending[k]=true;
+    });
+    saveLocal();
+    saveSyncMeta();
+    return changed;
+  }
+  async function syncFromCloud(){
+    if(!cloudClient || !currentSession || pulling) return;
+    if(navigator.onLine===false){ syncFailed(); return; }
+    pulling=true;
+    setSyncStatus("syncing","同步中");
+    var userId=currentSession.user.id;
+    var pulled=false;
+    try{
+      var result=await cloudClient.from("entries").select("day,data,updated_at");
+      if(result.error) throw result.error;
+      if(!currentSession || currentSession.user.id!==userId) return;
+      var changed=mergeCloudRows(result.data||[]);
+      resetRetry();
+      pulled=true;
+      if(changed){
+        var active=document.activeElement;
+        if(!active || (active.id!=="noteBox" && active.id!=="sageBox")) render();
+      }
+    }catch(e){
+      syncFailed();
+    }finally{
+      pulling=false;
+    }
+    if(pulled && currentSession && currentSession.user.id===userId) flushPending();
+  }
+  function handleSession(nextSession,eventName){
+    var oldId=currentSession && currentSession.user ? currentSession.user.id : null;
+    var newId=nextSession && nextSession.user ? nextSession.user.id : null;
+    currentSession=nextSession;
+    if(currentSession){
+      showAuthPanel(false);
+      setAuthMessage("");
+      if(oldId!==newId || eventName==="INITIAL_SESSION") syncFromCloud();
+      else scheduleSync(0);
+    }else{
+      if(syncTimer){ clearTimeout(syncTimer); syncTimer=null; }
+      if(retryTimer){ clearTimeout(retryTimer); retryTimer=null; }
+      showAuthPanel(true);
+      setSyncStatus("local","未登录 · 仅存本机");
+    }
+    if(oldId!==newId && state.tab==="patterns") render();
+  }
+  function initCloud(){
+    if(!window.supabase || !window.supabase.createClient){
+      showAuthPanel(true);
+      setAuthMessage("云同步暂时不可用，本机记录不受影响。");
+      setSyncStatus("offline","云同步不可用");
+      return;
+    }
+    try{
+      cloudClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+        auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+      });
+      cloudClient.auth.onAuthStateChange(function(eventName,nextSession){
+        setTimeout(function(){ handleSession(nextSession,eventName); },0);
+      });
+      cloudClient.auth.getSession().then(function(result){
+        if(result.error) throw result.error;
+        handleSession(result.data.session,"GET_SESSION");
+      }).catch(function(){
+        showAuthPanel(true);
+        setAuthMessage("暂时无法连接云端，本机记录不受影响。");
+        setSyncStatus("offline","云同步不可用");
+      });
+    }catch(e){
+      showAuthPanel(true);
+      setAuthMessage("云同步暂时不可用，本机记录不受影响。");
+      setSyncStatus("offline","云同步不可用");
+    }
+  }
 
   /* ---------- render: today ---------- */
   function modeBtn(v,label,cur){ return '<button class="mode-btn '+v+(cur===v?' on':'')+'" data-action="mode" data-v="'+v+'">'+label+'</button>'; }
@@ -485,6 +745,9 @@
   /* ---------- render: patterns (unchanged) ---------- */
   function renderPatterns(){
     var st=stats();
+    var account=currentSession
+      ? '<div class="account-row"><span>云同步已登录</span><button class="logout-btn" data-action="logout">退出登录</button></div>'
+      : '';
     var backup=
       '<div class="card">'+
         '<div class="section-title" style="margin-bottom:14px">数据备份</div>'+
@@ -492,7 +755,7 @@
           '<button class="backup-btn" data-action="export">导出备份</button>'+
           '<button class="backup-btn" data-action="import">导入备份</button>'+
         '</div>'+
-        '<div class="backup-note">日记保存在这台设备上。导出会存成一个文件，换设备或清理浏览器前先导出，就不会丢。</div>'+
+        '<div class="backup-note">本机仍保留完整记录。导出会另存成文件，可作为独立备份。</div>'+account+
       '</div>';
 
     if(!st.ready){
@@ -549,7 +812,7 @@
       var k=todayKey(), e=ensure(k), changed=false;
       if(nb && e.note!==nb.value){ e.note=nb.value; changed=true; }
       if(sb && e.sageLog!==sb.value){ e.sageLog=sb.value; changed=true; }
-      if(changed){ cleanup(k); persist(); }
+      if(changed){ cleanup(k); persist(k); }
     }
   }
   function render(opts){
@@ -588,8 +851,9 @@
       try{
         var obj=JSON.parse(reader.result);
         if(!obj || !obj.entries) throw new Error("bad");
-        Object.keys(obj.entries).forEach(function(k){ DB.entries[k]=obj.entries[k]; });
-        persist(); render(); toast("已导入备份");
+        var importedDays=Object.keys(obj.entries);
+        importedDays.forEach(function(k){ DB.entries[k]=obj.entries[k]; });
+        persist(importedDays); render(); toast("已导入备份");
       }catch(e){ toast("文件读不出来，换个备份试试"); }
     };
     reader.readAsText(file);
@@ -615,6 +879,9 @@
     else if(a==="cal-next"){ state.cal=new Date(state.cal.getFullYear(),state.cal.getMonth()+1,1); render(); }
     else if(a==="export"){ exportData(); }
     else if(a==="import"){ document.getElementById("importInput").click(); }
+    else if(a==="logout" && cloudClient){
+      cloudClient.auth.signOut().then(function(result){ if(result.error) toast("退出失败，请重试"); });
+    }
   });
   /* autosave note on blur */
   document.addEventListener("focusout", function(ev){
@@ -625,7 +892,46 @@
     ev.target.value="";
   });
 
+  document.getElementById("loginForm").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    if(!cloudClient){ setAuthMessage("暂时无法连接云端，本机记录不受影响。"); return; }
+    var email=document.getElementById("loginEmail").value.trim();
+    var password=document.getElementById("loginPassword").value;
+    var button=document.getElementById("loginButton");
+    button.disabled=true;
+    button.textContent="登录中…";
+    setAuthMessage("");
+    try{
+      var result=await cloudClient.auth.signInWithPassword({email:email,password:password});
+      if(result.error) throw result.error;
+      document.getElementById("loginPassword").value="";
+    }catch(e){
+      setAuthMessage("登录失败，请检查邮箱、密码或网络。");
+    }finally{
+      button.disabled=false;
+      button.textContent="登录";
+    }
+  });
+  window.addEventListener("online", function(){
+    resetRetry();
+    if(currentSession) syncFromCloud();
+  });
+  window.addEventListener("offline", function(){ if(currentSession) syncFailed(); });
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState==="visible" && currentSession) syncFromCloud();
+  });
+  window.addEventListener("pagehide", captureDrafts);
+
   render();
+  var supabaseScript=document.getElementById("supabaseScript");
+  if(window.supabase) initCloud();
+  else{
+    supabaseScript.addEventListener("load",initCloud);
+    supabaseScript.addEventListener("error",function(){
+      setAuthMessage("云同步暂时不可用，本机记录不受影响。");
+      setSyncStatus("offline","云同步不可用");
+    });
+  }
 })();
 </script>
 </body>
